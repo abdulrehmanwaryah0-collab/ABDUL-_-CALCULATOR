@@ -91,11 +91,37 @@ export default function App() {
   const press = (label) => {
     setActive(label); setTimeout(() => setActive(''), 160);
     if (label === 'AC') { setDisplay('0'); setExpression(''); setAnswer(''); setMessage('Cleared.'); return; }
-    if (label === '⌫') { setDisplay(v => v.length > 1 ? v.slice(0,-1) : '0'); setExpression(''); setAnswer(''); return; }
+    if (label === '⌫') {
+      setDisplay(v => v.length > 1 ? v.slice(0,-1) : '0');
+      setExpression('');
+      setAnswer('');
+      return;
+    }
     if (label === '=') { calculate(display); return; }
-    if (label === '±') { setDisplay(v => v.startsWith('-') ? v.slice(1) : '-' + v); setAnswer(''); return; }
+    if (label === '±') {
+      setDisplay(v => v === '0' ? v : v.startsWith('-') ? v.slice(1) : '-' + v);
+      setAnswer('');
+      return;
+    }
     const val = label === '×' ? '*' : label === '÷' ? '/' : label === '−' ? '-' : label;
-    setDisplay(v => v === '0' && /[0-9.]/.test(val) ? val : v + val);
+    setDisplay(v => {
+      if (answer) {
+        return /^[0-9.]$/.test(val) ? (val === '.' ? answer + '.' : val) : answer + val;
+      }
+      if (/^[0-9]$/.test(val)) {
+        if (v === '0') return val;
+        return v + val;
+      }
+      if (val === '.') {
+        const currentNumber = v.split(/[+\-*/%]/).pop();
+        return currentNumber.includes('.') ? v : v + '.';
+      }
+      if (/[+*/%-]/.test(val)) {
+        if (!v || v === '-') return v;
+        return /[+*/%\-]$/.test(v) ? v.slice(0, -1) + val : v + val;
+      }
+      return v;
+    });
     setAnswer('');
     setExpression('');
   };

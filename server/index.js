@@ -22,7 +22,11 @@ function calculateExpression(input) {
     const start = index;
     while (/[0-9.]/.test(input[index] || '') && index < input.length) index++;
     if (start === index) throw new Error('Invalid number');
-    const number = Number(input.slice(start, index));
+    const numberText = input.slice(start, index);
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(numberText) || (numberText.match(/\./g) || []).length > 1) {
+      throw new Error('Invalid number');
+    }
+    const number = Number(numberText);
     if (!Number.isFinite(number)) throw new Error('Invalid number');
     return sign * number;
   };
@@ -47,8 +51,14 @@ function calculateExpression(input) {
         const operator = input[index++];
         const right = parseFactor();
         if (operator === '*' ) value *= right;
-        if (operator === '/' ) value /= right;
-        if (operator === '%' ) value %= right;
+        if (operator === '/' ) {
+          if (right === 0) throw new Error('Cannot divide by zero');
+          value /= right;
+        }
+        if (operator === '%' ) {
+          if (right === 0) throw new Error('Cannot divide by zero');
+          value %= right;
+        }
       } else break;
     }
     return value;
@@ -81,9 +91,16 @@ app.post('/api/calculate', (req, res) => {
   try {
     const result = calculateExpression(expression);
     res.json({ expression, result });
-  } catch {
-    res.status(400).json({ error: 'Please check your calculation' });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Please check your calculation' });
   }
+});
+
+app.use((error, _req, res, next) => {
+  if (error instanceof SyntaxError && 'body' in error) {
+    return res.status(400).json({ error: 'Invalid JSON request' });
+  }
+  next(error);
 });
 
 const distPath = path.resolve(__dirname, '..', 'dist');
